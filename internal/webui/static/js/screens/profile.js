@@ -119,10 +119,32 @@ function labValue(r) {
   return r.qualitativeValue || join(String(r.value ?? ""), r.unit).replace(" · ", " ");
 }
 
+// Blood group lives in the card only as a qualitative lab result with a
+// free-form indicator name (the vital-sign types are measurements). Showing
+// it with the vitals is a display choice made here, by name — a heuristic on
+// purpose: an unrecognised name just stays in the labs block.
+const BLOOD_TYPE_NAME = /групп[аы]\s+крови|blood\s*(group|type)|\babo\b|резус|\brh\b/i;
+function isBloodTypeResult(r) {
+  return !!r.qualitativeValue && BLOOD_TYPE_NAME.test(r.name || "");
+}
+
+// Vitals block rows: the card's vital signs plus blood group / Rh promoted
+// from the lab results.
+function vitalItems(p) {
+  const promoted = (p.latestLabResults || []).filter(isBloodTypeResult).map((r) => ({
+    name: r.name,
+    value: r.qualitativeValue,
+    date: r.date,
+    documentSource: r.documentSource,
+  }));
+  return [...(p.latestVitalSigns || []), ...promoted];
+}
+
 // Lab results arrive flat; group by source document so "Protein" in a blood
 // panel and in a urine panel never read as the same line.
 function labs(results) {
-  if (!results || results.length === 0) return null;
+  results = (results || []).filter((r) => !isBloodTypeResult(r));
+  if (results.length === 0) return null;
   const groups = new Map();
   for (const r of results) {
     const key = r.documentSource || "";
@@ -182,7 +204,7 @@ function render() {
   // Order set by the owner: vitals, nutrition, active diagnoses, medications,
   // surgeries first; the rest follow.
   const blocks = [
-    section("latestVitalSigns", p.latestVitalSigns, vitals),
+    section("latestVitalSigns", vitalItems(p), vitals),
     nutrition(p.nutritionGuidance),
     section("activeDiagnoses", p.activeDiagnoses, diagnosis),
     section("activeMedications", p.activeMedications, medication),
