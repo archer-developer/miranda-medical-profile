@@ -94,5 +94,11 @@
   "labgroup_hormones": "Hormones",
   "labgroup_other": "Other",
   "labs_search_placeholder": "Search by parameter name",
-  "labs_no_match": "Nothing found"
+  "labs_no_match": "Nothing found",
+  "explain_loading": "Reading your medical record… this can take up to a minute",
+  "explain_empty": "No data to explain",
+  "explain_error": "Could not get the explanation. Please try again.",
+  "explain_no_access": "No access to the medical record",
+  "explain_disclaimer": "Reference information based on your medical record. Not a substitute for a doctor's advice.",
+  "explain_button": "What does “%s” mean?"
 }

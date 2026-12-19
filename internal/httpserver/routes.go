@@ -19,6 +19,7 @@ func (s *Server) registerDataRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/profile", s.requireSession(s.handleProfile))
 	mux.HandleFunc("GET /api/documents", s.requireSession(s.handleDocuments))
 	mux.HandleFunc("GET /api/documents/file/{fileId}", s.requireSession(s.handleDocumentFile))
+	mux.HandleFunc("POST /api/labs/explain", s.requireSession(s.handleExplainLab))
 }
 
 // GET /api/profile: the card's medical.profile snapshot passed through in

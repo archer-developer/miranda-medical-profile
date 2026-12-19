@@ -5,6 +5,7 @@
 import * as api from "../api.js";
 import { t, fmtDate, fmtTime } from "../i18n.js";
 import { el, iconEl, muted, stateBlock, button } from "../dom.js";
+import { openExplain } from "../explain.js";
 
 let container = null;
 let data = null;
@@ -144,11 +145,26 @@ function vitalItems(p) {
 const GROUP_ORDER = ["cbc", "biochemistry", "lipid", "glucose", "urinalysis", "infections", "microbiology", "coagulation", "hormones", "other"];
 let labQuery = "";
 
+function explainButton(r) {
+  const b = el("button", "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-(--color-accent-emphasis) transition-colors hover:bg-(--color-surface-2) focus-visible:outline-none");
+  b.type = "button";
+  b.title = t("explain_button", r.name);
+  b.setAttribute("aria-label", t("explain_button", r.name));
+  b.append(iconEl("info", "h-5 w-5"));
+  b.addEventListener("click", () =>
+    openExplain({ name: r.name, specimen: r.specimen || "", value: labValue(r), date: r.date ? fmtDate(r.date) : "" }),
+  );
+  return b;
+}
+
 function labRow(r) {
   return row(
     r.specimen ? `${r.name} (${r.specimen})` : r.name,
     join(r.date ? fmtDate(r.date) : "", r.documentSource),
-    el("span", "shrink-0 text-sm font-semibold tabular-nums text-(--color-text)", labValue(r)),
+    el("div", "flex shrink-0 flex-col items-end", [
+      el("span", "text-sm font-semibold tabular-nums text-(--color-text)", labValue(r)),
+      el("div", "-mr-1.5 flex items-center", [explainButton(r), r.documentId ? sourceLink(r.documentId) : null]),
+    ]),
   );
 }
 

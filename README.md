@@ -22,7 +22,10 @@ You only ever see **your own** record. Signing in decides whose data is shown; n
 The home screen is a set of collapsible blocks, all closed until you open them, each with an icon and a count: vital signs, nutrition guidance, active diagnoses, medications, surgeries, chronic conditions, allergies, lab results and vaccinations. What you open stays open while you use the app. Blood group and Rh appear with the vital signs, where you look for them.
 
 ### 🧪 Lab results by logical group, with search
-Results are grouped the way you think about them — complete blood count, blood chemistry, lipid profile, glucose and HbA1c, urinalysis, infections (HIV, hepatitis, …), smears and cultures, coagulation, hormones. One result can sit in several groups (total cholesterol is both chemistry and lipid profile). Type in the search box to find a parameter by name; matching groups open by themselves. Each row shows the value, the date and which document it came from.
+Results are grouped the way you think about them — complete blood count, blood chemistry, lipid profile, glucose and HbA1c, urinalysis, infections (HIV, hepatitis, …), smears and cultures, coagulation, hormones. One result can sit in several groups (total cholesterol is both chemistry and lipid profile). Type in the search box to find a parameter by name; matching groups open by themselves. Each row shows the value, the date and which document it came from, with a link that opens that document.
+
+### 💡 "What does this mean for me?"
+The info icon next to a parameter opens a short explanation: what the parameter is in general, and what your latest value means in the context of your own record (earlier values, diagnoses, medications). It is written by the medical card's assistant from your data while a loader is shown (it can take up to a minute), never recommends medications or doses, and does not replace a doctor.
 
 ### 📄 Back to the source
 A diagnosis carries a small document icon: one tap opens the original document it was taken from, so you can check the wording yourself.
@@ -34,7 +37,7 @@ The Documents screen lists everything uploaded to your card — newest medical e
 Update the app (a force refresh for installed apps that resume a stale version), language (Russian, Belarusian, English), light or dark theme (the quick toggle stays in the top bar), and sign out.
 
 ### 🔐 Grown-up login, vault-grade privacy
-Sign in with a passkey (Face ID / fingerprint) or a password — one method at a time, with a toggle between them. The browser never talks to the auth service or the medical card directly: the backend holds the only tokens, and the app stores no medical data at all. Your record stays in the medical card on your own server. No AI is involved in showing it: every screen is a plain, deterministic view of what the card already knows.
+Sign in with a passkey (Face ID / fingerprint) or a password — one method at a time, with a toggle between them. The browser never talks to the auth service or the medical card directly: the backend holds the only tokens, and the app stores no medical data at all. Your record stays in the medical card on your own server. Showing your record involves no AI — the only generated text is the optional parameter explanation.
 
 ### 📲 Installs like an app
 Add it to the home screen and it runs full-screen like a native app; an install banner explains how (on iOS — Share → Add to Home Screen).
@@ -43,7 +46,7 @@ Add it to the home screen and it runs full-screen like a native app; an install 
 
 ## How it works
 
-The backend (BFF) holds the only secrets: its `miranda-auth` client token (verify-only, `key_release: false`) and its **own** medical-card MCP token, restricted by the card to exactly three tools — `medical.profile`, `medical.list_documents`, `medical.download_file`. The browser never talks to either upstream directly. The identity sent to the card is always the signed-in username, so the card answers about your data only; every file download is re-checked by the card for ownership.
+The backend (BFF) holds the only secrets: its `miranda-auth` client token (verify-only, `key_release: false`) and its **own** medical-card MCP token, restricted by the card to exactly four tools — `medical.profile`, `medical.list_documents`, `medical.download_file` and `medical.ask` (only for the parameter explanation; the language model runs inside the card, never here). The browser never talks to either upstream directly. The identity sent to the card is always the signed-in username, so the card answers about your data only; every file download is re-checked by the card for ownership.
 
 Architecture, conventions and the full list of guarantees are in [`CLAUDE.md`](CLAUDE.md).
 
@@ -63,7 +66,7 @@ Local config: copy `config/config.yaml.dist` to `config/config.yaml` and set `pu
 ## First deploy
 
 1. Register client `medical-profile` in miranda-auth (`key_release: false`, `allowed_origins: [https://medical-profile.<MIRANDA_HOST>]`, and the same origin in `webauthn.rp_origins`). Put its token in `.env` as `MIRANDA_AUTH_CLIENT_TOKEN_MEDICAL_PROFILE`.
-2. Add a token to the medical card's `auth.tokens[]` with `allowed_tools: [medical.profile, medical.list_documents, medical.download_file]` and nothing else; put it in `.env` as `MEDICAL_CARD_MCP_TOKEN_MEDICAL_PROFILE`. The card must be recent enough to return `fileId` in `list_documents`, `documentId` on diagnoses and `groups` on lab results.
+2. Add a token to the medical card's `auth.tokens[]` with `allowed_tools: [medical.profile, medical.list_documents, medical.download_file, medical.ask]` and nothing else; put it in `.env` as `MEDICAL_CARD_MCP_TOKEN_MEDICAL_PROFILE`. The card must be recent enough to return `fileId` in `list_documents`, `documentId` on diagnoses and lab results, and `groups` on lab results.
 3. Deploy-time identity check: every user's auth username must equal a medical-card `users[].id`. A mismatch shows the user "no access", indistinguishable from a real refusal.
 4. On the host: copy `config/config.yaml.dist` → `config/config.yaml` (`http_addr: 127.0.0.1:8798`, `public_origin: https://medical-profile.<MIRANDA_HOST>`, `ca_cert` paths for the two upstreams) and create `.env`. Pick a free port first (`ss -ltn`); the default is not guaranteed free on every host.
 5. Nginx and the certificate (manual; `deploy.sh` touches neither): let the proxy's port-80 server answer ACME challenges for `medical-profile.<MIRANDA_HOST>`, add the name to the existing certificate (passkeys and PWA install need a trusted one — self-signed is not enough), fill in `deploy/nginx/medical-profile.conf.example`, install it into the proxy's config directory, validate with `nginx -t` and reload.

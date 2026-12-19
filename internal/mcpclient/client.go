@@ -37,20 +37,26 @@ import (
 const clientVersion = "0.1.0"
 
 // allowedTools is the whole surface this service may call: the profile
-// snapshot, the document list (it carries each fileId) and the access-checked
-// file download.
-// No LLM tool (medical.ask), no write tool, no upload — the card enforces the
+// snapshot, the document list (it carries each fileId), the access-checked
+// file download, and medical.ask — used only for the short "what does this lab
+// parameter mean for me" explanation. The LLM runs inside the card; this
+// service still embeds none. No write tool, no upload — the card enforces the
 // same list server-side through the token's allowed_tools.
 var allowedTools = map[string]struct{}{
 	"medical.profile":        {},
 	"medical.list_documents": {},
 	"medical.download_file":  {},
+	"medical.ask":            {},
 }
 
 // downloadTimeout bounds medical.download_file: the file travels base64-
 // encoded inside one MCP result (up to the card's files.max_size_bytes), far
 // slower than the metadata tools the plain per-call timeout is sized for.
 const downloadTimeout = 90 * time.Second
+
+// askTimeout bounds medical.ask: an agent loop that calls card tools several
+// times between model turns, far slower than the metadata tools.
+const askTimeout = 120 * time.Second
 
 // ErrToolNotAllowed is returned before any network call for a tool outside
 // the allowlist — a compromised frontend must not reach LLM or document
@@ -165,6 +171,9 @@ func (c *Client) Call(ctx context.Context, tool string, args any, out any) error
 	timeout := c.timeout
 	if tool == "medical.download_file" {
 		timeout = max(timeout, downloadTimeout)
+	}
+	if tool == "medical.ask" {
+		timeout = max(timeout, askTimeout)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

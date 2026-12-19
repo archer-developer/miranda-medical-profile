@@ -145,7 +145,7 @@ func TestCall_DecodesStructuredContent(t *testing.T) {
 func TestCall_DisallowedTool_RefusedBeforeNetwork(t *testing.T) {
 	c, _, f := startFakeCard(t, 2*time.Second, discardLogger())
 
-	err := c.Call(context.Background(), "medical.ask", struct{}{}, nil)
+	err := c.Call(context.Background(), "medical.get_document", struct{}{}, nil)
 	assert.ErrorIs(t, err, ErrToolNotAllowed)
 	assert.Equal(t, int64(0), f.requests.Load(), "no request may reach the card")
 }
@@ -153,10 +153,10 @@ func TestCall_DisallowedTool_RefusedBeforeNetwork(t *testing.T) {
 func TestCall_LLMAndWriteTools_Refused(t *testing.T) {
 	c, _, f := startFakeCard(t, 2*time.Second, discardLogger())
 
-	// S-22: every LLM/write tool name is refused client-side, even ones
-	// the fake does not register.
+	// S-22: every write tool name is refused client-side, even ones the fake
+	// does not register. (medical.ask is allowed since the lab explanation.)
 	for _, name := range []string{
-		"medical.ask", "medical.upload_document", "medical.log_feeding", "medical.get_document",
+		"medical.upload_document", "medical.log_feeding", "medical.get_document",
 		"medical.reprocess_document", "execute_code", "speak",
 	} {
 		err := c.Call(context.Background(), name, struct{}{}, nil)

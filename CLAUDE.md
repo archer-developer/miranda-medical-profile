@@ -15,8 +15,8 @@ await the owner's manual acceptance on a real account.
 
 - **Profile (home, `#/`)** — `GET /api/profile` → card `medical.profile`
   (`format: json`), rendered by section: diagnoses (active/chronic,
-  `overdue` badge), medications, allergies, latest labs (grouped by source
-  document), vitals, vaccinations, surgeries, nutrition guidance. Unknown new
+  `overdue` badge), medications, allergies, latest labs (collapsed logical groups from the card's `groups`, search by
+  name, per-row source link and a "what does it mean" modal), vitals, vaccinations, surgeries, nutrition guidance. Unknown new
   sections are ignored by the UI until a renderer exists.
 - **Documents (`#/documents`)** — `GET /api/documents` → `medical.list_documents`
   (each item carries `fileId`); Open / Download are plain links to
@@ -34,10 +34,15 @@ commit. Service-specific:
   miranda-auth-verified username; `subjectId` is **never** sent, so the card
   answers about the caller's own data only. Nothing in the request selects a
   person (tests pin this: `TestProfile_BindsIdentityToSessionUser`).
-- **Thin client, no storage, no LLM.** Nothing is persisted, `medical.ask` is
-  unreachable (client-side allowlist in `internal/mcpclient`: `medical.profile`,
-  `medical.list_documents`, `medical.download_file`; the card enforces the same
-  list through the token's `allowed_tools`). The service worker caches nothing;
+- **Thin client, no storage, no LLM of its own.** Nothing is persisted. The
+  client-side allowlist in `internal/mcpclient` is `medical.profile`,
+  `medical.list_documents`, `medical.download_file` and `medical.ask`; the card
+  enforces the same list through the token's `allowed_tools`. `medical.ask` is
+  used for exactly one thing — `POST /api/labs/explain` (`httpserver/explain.go`):
+  the prompt is built server-side from the parameter name/value the browser
+  displays (single-line, length-capped; the browser never sends a question or a
+  person), every call gets its own throw-away `sessionId`, answers are cached
+  only in browser memory. Timeout 120 s (agent loop). The service worker caches nothing;
   file responses are `private, no-store`.
 - **Documents never run in our origin.** Inline view only for PDF/JPEG/PNG/GIF/
   WebP/plain text; everything else is an attachment. Non-PDF responses carry
@@ -99,7 +104,7 @@ screens by hand after UI changes.
 2. miranda-auth: register client `medical-profile` (`key_release: false`) and put
    its token in the service's `.env` as `MIRANDA_AUTH_CLIENT_TOKEN_MEDICAL_PROFILE`.
 3. Card `auth.tokens[]`: new token with `allowed_tools: [medical.profile,
-   medical.list_documents, medical.download_file]`; `.env` var
+   medical.list_documents, medical.download_file, medical.ask]`; `.env` var
    `MEDICAL_CARD_MCP_TOKEN_MEDICAL_PROFILE`.
 4. Every user's auth username must equal a card `users[].id`.
 5. Nginx vhost from `deploy/nginx/medical-profile.conf.example` for
