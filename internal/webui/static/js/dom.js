@@ -1,6 +1,15 @@
 // Tiny DOM builder for the screens. Medical content comes from documents and
 // must never be parsed as HTML, so every text goes through textContent —
-// there is deliberately no innerHTML path here.
+// the only markup path is iconEl below, fed by constant SVGs from icons.js.
+import { icon } from "./icons.js";
+
+/** A static icon from the shared set (trusted constant markup, never data). */
+export function iconEl(name, className = "h-5 w-5") {
+  const span = document.createElement("span");
+  span.className = "inline-flex shrink-0";
+  span.innerHTML = icon(name, className);
+  return span;
+}
 
 /** el("div", "class names", "text" | [children]) */
 export function el(tag, className, content) {

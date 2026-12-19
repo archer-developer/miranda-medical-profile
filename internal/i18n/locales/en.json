@@ -16,7 +16,6 @@
   "skip_to_content": "Skip to content",
   "refresh_button": "Refresh",
   "logout_button": "Sign out",
-  "language_button": "Change language",
   "banner_offline": "No connection",
   "banner_upstream": "Medical card is unavailable",
   "banner_auth": "Sign-in service is unavailable",
@@ -73,5 +72,15 @@
   "doctype_referral": "Referral",
   "doctype_prescription": "Prescription",
   "doctype_discharge_summary": "Discharge summary",
-  "doctype_other": "Other"
+  "doctype_other": "Other",
+  "settings_title": "Settings",
+  "settings_update": "Update",
+  "settings_update_hint": "If the app shows an old version, reload it.",
+  "settings_update_button": "Update app",
+  "settings_version": "Version",
+  "settings_language": "Language",
+  "settings_theme": "Theme",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "source_document": "Source: %s"
 }

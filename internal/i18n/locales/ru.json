@@ -16,7 +16,6 @@
   "skip_to_content": "Перейти к содержимому",
   "refresh_button": "Обновить",
   "logout_button": "Выйти",
-  "language_button": "Сменить язык",
   "banner_offline": "Нет связи",
   "banner_upstream": "Медкарта недоступна",
   "banner_auth": "Сервис входа недоступен",
@@ -73,5 +72,15 @@
   "doctype_referral": "Направление",
   "doctype_prescription": "Рецепт",
   "doctype_discharge_summary": "Выписка",
-  "doctype_other": "Другое"
+  "doctype_other": "Другое",
+  "settings_title": "Настройки",
+  "settings_update": "Обновление",
+  "settings_update_hint": "Если приложение показывает старую версию, перезагрузите его.",
+  "settings_update_button": "Обновить приложение",
+  "settings_version": "Версия",
+  "settings_language": "Язык",
+  "settings_theme": "Тема",
+  "theme_light": "Светлая",
+  "theme_dark": "Тёмная",
+  "source_document": "Источник: %s"
 }

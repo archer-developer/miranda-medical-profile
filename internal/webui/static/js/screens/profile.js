@@ -4,11 +4,15 @@
 // until a renderer exists, empty ones are skipped.
 import * as api from "../api.js";
 import { t, fmtDate, fmtTime } from "../i18n.js";
-import { el, card, muted, stateBlock, button } from "../dom.js";
+import { el, iconEl, muted, stateBlock, button } from "../dom.js";
 
 let container = null;
 let data = null;
+let docsById = new Map(); // documentId → {fileId, title}, for source links
 let loadError = null;
+// Blocks start collapsed on every visit; what the user opens stays open
+// across refreshes and language switches within the visit.
+const openKeys = new Set();
 
 const row = (title, meta, trailing) =>
   el("li", "flex items-start justify-between gap-3 py-2.5", [
@@ -29,17 +33,74 @@ const badge = (text, warn = false) =>
     text,
   );
 
+const SECTION_ICONS = {
+  latestVitalSigns: "heart-pulse",
+  nutritionGuidance: "apple",
+  activeDiagnoses: "stethoscope",
+  activeMedications: "pill",
+  surgeries: "scissors",
+  chronicConditions: "activity",
+  allergies: "alert-triangle",
+  latestLabResults: "flask",
+  vaccinations: "syringe",
+};
+
+/** A collapsible block: icon + title + count in the summary, content below.
+ *  Collapsed by default; native <details> keeps it keyboard/AT friendly. */
+function block(key, count, content) {
+  const details = el("details", "group rounded-2xl border border-(--color-border) bg-(--color-surface)/60");
+  details.open = openKeys.has(key);
+  details.addEventListener("toggle", () => {
+    if (details.open) openKeys.add(key);
+    else openKeys.delete(key);
+  });
+  const chevron = iconEl("chevron-down", "h-5 w-5 transition-transform group-open:rotate-180");
+  chevron.classList.add("text-(--color-text-faint)");
+  const iconWrap = iconEl(SECTION_ICONS[key], "h-5 w-5");
+  iconWrap.classList.add("text-(--color-accent-emphasis)");
+  const summary = el("summary", "flex min-h-14 cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden focus-visible:outline-none", [
+    iconWrap,
+    el("h2", "min-w-0 flex-1 text-sm font-semibold text-(--color-text)", t("section_" + key)),
+    count ? el("span", "rounded-full bg-(--color-surface-2) px-2 py-0.5 text-xs font-medium text-(--color-text-muted)", String(count)) : null,
+    chevron,
+  ]);
+  details.append(summary, el("div", "px-4 pb-3", [content]));
+  return details;
+}
+
 function section(key, items, renderItem) {
   if (!items || items.length === 0) return null;
-  const list = el("ul", "mt-1 divide-y divide-(--color-border)");
+  const list = el("ul", "divide-y divide-(--color-border)");
   for (const it of items) list.append(renderItem(it));
-  return card([el("h2", "text-sm font-semibold uppercase tracking-wide text-(--color-text-muted)", t("section_" + key)), list]);
+  return block(key, items.length, list);
 }
 
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 
+// Link to the document the diagnosis was taken from (opens the original in
+// the browser's viewer). Shown only when the card sent a documentId and the
+// document is in the user's list; a stored profile from before the field
+// existed simply has no link until its next rebuild.
+function sourceLink(documentId) {
+  const doc = docsById.get(documentId);
+  if (!doc || !doc.fileId) return null;
+  const a = el("a", "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-(--color-accent-emphasis) transition-colors hover:bg-(--color-surface-2) focus-visible:outline-none");
+  a.href = "/api/documents/file/" + encodeURIComponent(doc.fileId) + "?disposition=inline";
+  a.target = "_blank";
+  a.rel = "noopener";
+  const label = t("source_document", doc.title || t("document_untitled"));
+  a.title = label;
+  a.setAttribute("aria-label", label);
+  a.append(iconEl("file", "h-5 w-5"));
+  return a;
+}
+
 function diagnosis(d) {
-  return row(d.name, d.diagnosedAt ? fmtDate(d.diagnosedAt) : "", d.overdue ? badge(t("overdue_badge"), true) : d.code ? badge(d.code) : null);
+  const trailing = el("div", "flex shrink-0 items-center gap-1", [
+    d.overdue ? badge(t("overdue_badge"), true) : d.code ? badge(d.code) : null,
+    d.documentId ? sourceLink(d.documentId) : null,
+  ]);
+  return row(d.name, d.diagnosedAt ? fmtDate(d.diagnosedAt) : "", trailing);
 }
 
 function medication(m) {
@@ -68,7 +129,7 @@ function labs(results) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
   }
-  const body = el("div", "mt-1 space-y-3");
+  const body = el("div", "space-y-3");
   for (const [source, items] of groups) {
     const list = el("ul", "divide-y divide-(--color-border)");
     for (const r of items) {
@@ -82,7 +143,7 @@ function labs(results) {
     }
     body.append(source ? el("h3", "mt-2 text-xs font-medium text-(--color-text-faint)", source) : null, list);
   }
-  return card([el("h2", "text-sm font-semibold uppercase tracking-wide text-(--color-text-muted)", t("section_latestLabResults")), body]);
+  return block("latestLabResults", results.length, body);
 }
 
 function vitals(v) {
@@ -92,14 +153,14 @@ function vitals(v) {
 
 function nutrition(n) {
   if (!n || ((n.restrictions || []).length === 0 && (n.recommendations || []).length === 0)) return null;
-  const body = el("div", "mt-1 space-y-3");
+  const body = el("div", "space-y-3");
   for (const [key, notes] of [["nutrition_restrictions", n.restrictions], ["nutrition_recommendations", n.recommendations]]) {
     if (!notes || notes.length === 0) continue;
     const list = el("ul", "divide-y divide-(--color-border)");
     for (const note of notes) list.append(row(note.text, note.reason));
     body.append(el("h3", "text-xs font-medium text-(--color-text-faint)", t(key)), list);
   }
-  return card([el("h2", "text-sm font-semibold uppercase tracking-wide text-(--color-text-muted)", t("section_nutritionGuidance")), body]);
+  return block("nutritionGuidance", (n.restrictions || []).length + (n.recommendations || []).length, body);
 }
 
 function render() {
@@ -118,16 +179,18 @@ function render() {
   }
   if (!data) return;
   const p = data.profile || {};
+  // Order set by the owner: vitals, nutrition, active diagnoses, medications,
+  // surgeries first; the rest follow.
   const blocks = [
+    section("latestVitalSigns", p.latestVitalSigns, vitals),
+    nutrition(p.nutritionGuidance),
     section("activeDiagnoses", p.activeDiagnoses, diagnosis),
-    section("chronicConditions", p.chronicConditions, diagnosis),
     section("activeMedications", p.activeMedications, medication),
+    section("surgeries", p.surgeries, procedure),
+    section("chronicConditions", p.chronicConditions, diagnosis),
     section("allergies", p.allergies, allergy),
     labs(p.latestLabResults),
-    section("latestVitalSigns", p.latestVitalSigns, vitals),
     section("vaccinations", p.vaccinations, procedure),
-    section("surgeries", p.surgeries, procedure),
-    nutrition(p.nutritionGuidance),
   ].filter(Boolean);
 
   if (blocks.length === 0) {
@@ -142,7 +205,12 @@ function render() {
 export async function load() {
   loadError = null;
   try {
-    data = await api.get("/api/profile");
+    const [profileRes, docsRes] = await Promise.all([
+      api.get("/api/profile"),
+      api.get("/api/documents").catch(() => null), // links are a bonus, never a blocker
+    ]);
+    data = profileRes;
+    docsById = new Map((docsRes?.documents || []).map((d) => [d.documentId, { fileId: d.fileId, title: d.title }]));
   } catch (err) {
     if (err.status === 401) return; // the re-login overlay owns this
     loadError = err;

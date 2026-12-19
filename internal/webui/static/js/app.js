@@ -5,13 +5,12 @@ import "./pwa.js";
 import * as api from "./api.js";
 import * as router from "./router.js";
 import * as theme from "./theme.js";
-import { icon } from "./icons.js";
-import { t, setLanguage, applyShell, locale } from "./i18n.js";
+import { t, applyShell } from "./i18n.js";
 import * as profile from "./screens/profile.js";
 import * as documents from "./screens/documents.js";
+import * as settings from "./screens/settings.js";
 
-const LANGS = ["ru", "en", "be"];
-const SCREENS = { "#/": profile, "#/documents": documents };
+const SCREENS = { "#/": profile, "#/documents": documents, "#/settings": settings };
 
 let offline = !navigator.onLine;
 let upstreamDown = false;
@@ -67,39 +66,11 @@ refreshBtn.addEventListener("click", refreshCurrent);
 
 theme.init(document.getElementById("theme-toggle"));
 
-const langBtn = document.getElementById("lang-btn");
-function syncLang() {
-  langBtn.textContent = locale();
-}
-langBtn.addEventListener("click", async () => {
-  const next = LANGS[(LANGS.indexOf(locale()) + 1) % LANGS.length];
-  try {
-    await setLanguage(next);
-  } catch {
-    /* the old language stays; nothing to report */
-  }
-});
 window.addEventListener("profile:lang", () => {
-  syncLang();
   applyShell();
   document.getElementById("refresh-btn").setAttribute("aria-label", t("refresh_button"));
-  document.getElementById("logout-btn").setAttribute("aria-label", t("logout_button"));
+  document.getElementById("settings-link").setAttribute("aria-label", t("settings_title"));
   document.title = t("app_name");
-});
-syncLang();
-
-const logoutBtn = document.getElementById("logout-btn");
-logoutBtn.innerHTML = icon("log-out", "h-5 w-5");
-logoutBtn.addEventListener("click", async () => {
-  logoutBtn.disabled = true;
-  try {
-    await api.post("/api/auth/logout", {});
-  } catch {
-    // An outage keeps the cookie (family semantics); let the user retry.
-    logoutBtn.disabled = false;
-    return;
-  }
-  location.href = "/login";
 });
 
 // --- boot ---

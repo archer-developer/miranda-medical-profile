@@ -16,7 +16,6 @@
   "skip_to_content": "Перайсці да змесціва",
   "refresh_button": "Абнавіць",
   "logout_button": "Выйсці",
-  "language_button": "Змяніць мову",
   "banner_offline": "Няма сувязі",
   "banner_upstream": "Медкартка недаступная",
   "banner_auth": "Сэрвіс уваходу недаступны",
@@ -73,5 +72,15 @@
   "doctype_referral": "Накіраванне",
   "doctype_prescription": "Рэцэпт",
   "doctype_discharge_summary": "Выпіска",
-  "doctype_other": "Іншае"
+  "doctype_other": "Іншае",
+  "settings_title": "Налады",
+  "settings_update": "Абнаўленне",
+  "settings_update_hint": "Калі праграма паказвае старую версію, перазагрузіце яе.",
+  "settings_update_button": "Абнавіць праграму",
+  "settings_version": "Версія",
+  "settings_language": "Мова",
+  "settings_theme": "Тэма",
+  "theme_light": "Светлая",
+  "theme_dark": "Цёмная",
+  "source_document": "Крыніца: %s"
 }
