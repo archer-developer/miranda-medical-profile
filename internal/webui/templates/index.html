@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="{{.Lang}}" class="h-full overflow-hidden fouc-lock">
+<head>
+  <meta charset="utf-8" />
+  <!-- Anti-FOUC guard: first thing the parser sees; the unlock script
+       after the stylesheet link removes it once styles.css has applied
+       (a classic script blocks on pending stylesheets). Same mechanism as
+       Miranda's index.html. -->
+  <style>html.fouc-lock { visibility: hidden; }</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>{{.Strings.app_name}}</title>
+  <meta name="theme-color" id="theme-color-meta" content="#0f172a" />
+  <script>
+    // Capture beforeinstallprompt before any deferred module runs — the
+    // event can fire during page load; pwa.js picks it up via _pwaPrompt
+    // (Miranda's mechanism).
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window._pwaPrompt = e;
+    });
+  </script>
+  <script>
+    // Pre-paint theme — keep STORAGE_KEY and the hex colors in sync with
+    // static/js/theme.js and login.html's copy by hand.
+    (function () {
+      try {
+        var STORAGE_KEY = "medical-profile-theme";
+        var stored = localStorage.getItem(STORAGE_KEY);
+        var dark = stored ? stored === "dark" : true; // dark until the first toggle
+        document.documentElement.classList.toggle("dark", dark);
+        document.getElementById("theme-color-meta").content = dark ? "#0f172a" : "#f8fafc";
+      } catch (e) {
+        document.documentElement.classList.add("dark"); // restricted storage: dark default
+      }
+    })();
+  </script>
+  <script>
+    // Mirror the real visible viewport height into --app-height (Miranda's
+    // mechanism): 100dvh alone misreports under Android gesture bars and
+    // iOS standalone safe areas, which would put the tab bar out of reach.
+    // Also cancels the document scroll iOS forces when a sheet input opens
+    // the keyboard.
+    (function () {
+      var root = document.documentElement;
+      function sync() {
+        var vv = window.visualViewport;
+        root.style.setProperty("--app-height", (vv ? vv.height : window.innerHeight) + "px");
+      }
+      sync();
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", sync);
+      } else {
+        window.addEventListener("resize", sync);
+      }
+      window.addEventListener("orientationchange", sync);
+
+      function resetScroll() {
+        if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+      }
+      window.addEventListener("scroll", resetScroll, { passive: true });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", resetScroll);
+        window.visualViewport.addEventListener("scroll", resetScroll);
+      }
+      document.addEventListener("focusin", function () {
+        resetScroll();
+        setTimeout(resetScroll, 50);
+        setTimeout(resetScroll, 150);
+        setTimeout(resetScroll, 350);
+      }, true);
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/static/v{{.AssetVersion}}/brand/icon.svg" />
+  <link rel="alternate icon" type="image/png" href="/static/v{{.AssetVersion}}/brand/icon.png" />
+  <link rel="stylesheet" href="/static/v{{.AssetVersion}}/css/styles.css" />
+  <script>document.documentElement.classList.remove("fouc-lock");</script>
+  <noscript><style>html.fouc-lock { visibility: visible; }</style></noscript>
+
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/v{{.AssetVersion}}/brand/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="{{.Strings.app_name}}" />
+  <meta name="mobile-web-app-capable" content="yes" />
+</head>
+<body class="overflow-hidden bg-(--color-bg) text-(--color-text) antialiased" style="height: var(--app-height, 100dvh)">
+  <a href="#app" data-i18n="skip_to_content" class="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-50 focus-visible:rounded-lg focus-visible:bg-(--color-accent) focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-(--color-on-accent)">
+    {{.Strings.skip_to_content}}
+  </a>
+
+  <!-- Global thin progress bar: any request in flight. -->
+  <div id="progress-bar" class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-(--color-accent) transition-transform duration-150"></div>
+
+  <div class="flex h-full flex-col">
+    <header class="relative z-40 border-b border-(--color-border) bg-(--color-bg)/80 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-(--color-bg)/60">
+      <div class="flex items-center justify-between gap-2 px-4 py-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <img src="/static/v{{.AssetVersion}}/brand/icon-192.png" alt="" class="h-9 w-9 shrink-0 rounded-xl" />
+          <span class="min-w-0">
+            <span class="block truncate text-base font-semibold tracking-tight text-(--color-text)" data-i18n="app_name">{{.Strings.app_name}}</span>
+            <span id="header-user" class="block truncate text-xs text-(--color-text-faint)"></span>
+          </span>
+        </div>
+
+        <div class="flex shrink-0 items-center gap-1">
+          <button id="refresh-btn" type="button" aria-label="{{.Strings.refresh_button}}"
+                  class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-(--color-text-muted) transition-colors hover:bg-(--color-surface-2) hover:text-(--color-text) focus-visible:outline-none">
+            <svg id="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
+          </button>
+          <button id="lang-btn" type="button" aria-label="{{.Strings.language_button}}" title="{{.Strings.language_button}}"
+                  class="inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold uppercase text-(--color-text-muted) transition-colors hover:bg-(--color-surface-2) hover:text-(--color-text) focus-visible:outline-none"></button>
+          <button id="theme-toggle" type="button"
+                  class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-(--color-text-muted) transition-colors hover:bg-(--color-surface-2) hover:text-(--color-text) focus-visible:outline-none"></button>
+          <button id="logout-btn" type="button" aria-label="{{.Strings.logout_button}}" title="{{.Strings.logout_button}}"
+                  class="inline-flex h-11 w-11 items-center justify-center rounded-lg text-(--color-text-muted) transition-colors hover:bg-(--color-surface-2) hover:text-(--color-text) focus-visible:outline-none"></button>
+        </div>
+      </div>
+
+      <div id="banner-offline" hidden class="border-t border-(--color-border) bg-(--color-surface-2) px-4 py-2 text-center text-xs font-medium text-(--color-text-muted)">
+        {{.Strings.banner_offline}}
+      </div>
+      <div id="banner-upstream" hidden class="flex items-center justify-center gap-3 border-t border-(--color-danger-border) bg-(--color-danger-bg) px-4 py-2 text-xs font-medium text-(--color-danger-text)">
+        <span id="banner-upstream-text">{{.Strings.banner_upstream}}</span>
+        <button id="banner-retry" type="button" class="rounded-md border border-(--color-danger-border) px-2 py-1 font-semibold transition-colors hover:bg-(--color-danger-bg)">{{.Strings.retry_button}}</button>
+      </div>
+    </header>
+
+    <!-- PWA install banner (Miranda's mechanism). -->
+    <div id="pwa-install-banner" hidden>
+      <img src="/static/v{{.AssetVersion}}/brand/icon-192.png" alt="" class="pwa-banner-icon" />
+      <span id="pwa-banner-text" class="pwa-banner-text">{{.Strings.pwa_install_banner}}</span>
+      <button id="pwa-install-btn" type="button" class="pwa-banner-install">{{.Strings.pwa_install_button}}</button>
+      <button id="pwa-install-dismiss" type="button" aria-label="{{.Strings.pwa_install_dismiss}}" class="pwa-banner-dismiss">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <main id="app" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto pb-[calc(64px+env(safe-area-inset-bottom))] focus:outline-none"></main>
+
+    <nav id="tab-bar" aria-label="{{.Strings.nav_primary_label}}"
+         class="fixed inset-x-0 bottom-0 z-40 flex h-[calc(64px+env(safe-area-inset-bottom))] items-stretch border-t border-(--color-border) bg-(--color-bg)/90 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-(--color-bg)/75">
+      <a href="#/" data-nav-link class="flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-(--color-text-muted) transition-colors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+        <span data-i18n="tab_profile">{{.Strings.tab_profile}}</span>
+      </a>
+      <a href="#/documents" data-nav-link class="flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-(--color-text-muted) transition-colors">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
+        <span data-i18n="tab_documents">{{.Strings.tab_documents}}</span>
+      </a>
+    </nav>
+  </div>
+
+  <div id="toast-root" aria-live="polite" role="status"
+       class="pointer-events-none fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 p-4"></div>
+
+  <div id="rotate-overlay" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M12 3v2"/><path d="M10 3h4"/><path d="M8.5 1.5A9.5 9.5 0 0 0 3 9"/><path d="M3 6v3h3"/>
+    </svg>
+    <span style="font-size:0.9rem" data-i18n="rotate_to_portrait">{{.Strings.rotate_to_portrait}}</span>
+  </div>
+
+  <script>window.PROFILE_I18N = {{.StringsJSON}};</script>
+  <script>window.PROFILE_VERSION = "{{.BuildVersion}}";</script>
+  <script type="module" src="/static/v{{.AssetVersion}}/js/app.js"></script>
+</body>
+</html>

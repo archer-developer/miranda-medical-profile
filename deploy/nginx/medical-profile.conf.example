@@ -1,0 +1,24 @@
+# Template only — placeholders, no real host details.
+# Fill in <MIRANDA_HOST> (the site is medical-profile.<MIRANDA_HOST>) and
+# <CERT_DIR>, install into the proxy's config directory, validate with
+# `nginx -t` and reload. The certificate must be trusted (passkeys and PWA
+# install require it; self-signed is not enough).
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name medical-profile.<MIRANDA_HOST>;
+
+    ssl_certificate     <CERT_DIR>/fullchain.pem;
+    ssl_certificate_key <CERT_DIR>/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://127.0.0.1:8798;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Document downloads can be tens of MB (card files.max_size_bytes).
+        proxy_read_timeout 120s;
+    }
+}

@@ -1,0 +1,31 @@
+# miranda-medical-profile — documented template. Never loaded by the running
+# service; copy to config/config.yaml and edit. Secrets are never here: only
+# the NAMES of environment variables (see .env).
+
+# Loopback listener; the host's Nginx terminates TLS (deploy/nginx).
+http_addr: "127.0.0.1:8798"
+
+# REQUIRED. The exact https origin users open (passkeys and PWA install are
+# bound to it). It must be a subdomain of Miranda's rp_id.
+public_origin: "https://medical-profile.miranda.phoenixfw.net"
+
+auth:
+  url: "https://127.0.0.1:8795"
+  # miranda-auth client `medical-profile`, key_release: false.
+  token_env: "MIRANDA_AUTH_CLIENT_TOKEN_MEDICAL_PROFILE"
+  # ca_cert: "data/tls/auth-ca.pem"   # pin a self-signed CA; empty = system roots
+  introspect_cache_ttl: 60s
+
+medical_card:
+  url: "https://127.0.0.1:8791/mcp"
+  # The card's auth.tokens[] entry for this service must allow exactly:
+  #   medical.profile, medical.list_documents, medical.download_file
+  token_env: "MEDICAL_CARD_MCP_TOKEN_MEDICAL_PROFILE"
+  # ca_cert: "data/tls/card-ca.pem"
+  timeout: 10s   # per metadata call; downloads get a longer fixed bound
+
+logging:
+  level: info          # debug | info | warn | error
+  dir: logs
+  max_size_mb: 0       # 0 = no rotation
+  max_backups: 0
