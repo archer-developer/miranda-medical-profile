@@ -91,7 +91,12 @@ if (biometricBtn && isSupported()) {
       await loginWithPasskeyRetryingStaleRequest();
       location.href = "/";
     } catch (err) {
-      showError(errorMessage(err));
+      // A browser-side WebAuthn failure (no server status) carries a DOMException
+      // name — NotAllowedError (no passkey for this site on this device, or
+      // cancelled), SecurityError (origin/RP ID mismatch), NotSupportedError.
+      // It is the only way to tell them apart on a phone, so show it.
+      const detail = !err?.status && err?.name ? ` (${err.name})` : "";
+      showError(errorMessage(err) + detail);
       biometricBtn.disabled = false;
     }
   });
