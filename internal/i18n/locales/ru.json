@@ -82,5 +82,17 @@
   "settings_theme": "Тема",
   "theme_light": "Светлая",
   "theme_dark": "Тёмная",
-  "source_document": "Источник: %s"
+  "source_document": "Источник: %s",
+  "labgroup_cbc": "Общий анализ крови",
+  "labgroup_biochemistry": "Биохимия крови",
+  "labgroup_lipid": "Липидный профиль",
+  "labgroup_glucose": "Глюкоза и HbA1c",
+  "labgroup_urinalysis": "Общий анализ мочи",
+  "labgroup_infections": "Инфекции (ВИЧ, гепатиты и др.)",
+  "labgroup_microbiology": "Мазки и посевы",
+  "labgroup_coagulation": "Коагулограмма",
+  "labgroup_hormones": "Гормоны",
+  "labgroup_other": "Другое",
+  "labs_search_placeholder": "Поиск по названию показателя",
+  "labs_no_match": "Ничего не найдено"
 }

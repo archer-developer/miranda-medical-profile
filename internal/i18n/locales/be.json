@@ -82,5 +82,17 @@
   "settings_theme": "Тэма",
   "theme_light": "Светлая",
   "theme_dark": "Цёмная",
-  "source_document": "Крыніца: %s"
+  "source_document": "Крыніца: %s",
+  "labgroup_cbc": "Агульны аналіз крыві",
+  "labgroup_biochemistry": "Біяхімія крыві",
+  "labgroup_lipid": "Ліпідны профіль",
+  "labgroup_glucose": "Глюкоза і HbA1c",
+  "labgroup_urinalysis": "Агульны аналіз мачы",
+  "labgroup_infections": "Інфекцыі (ВІЧ, гепатыты і інш.)",
+  "labgroup_microbiology": "Мазкі і пасевы",
+  "labgroup_coagulation": "Каагулаграма",
+  "labgroup_hormones": "Гармоны",
+  "labgroup_other": "Іншае",
+  "labs_search_placeholder": "Пошук па назве паказчыка",
+  "labs_no_match": "Нічога не знойдзена"
 }

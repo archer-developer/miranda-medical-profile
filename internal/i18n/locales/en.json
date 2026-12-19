@@ -82,5 +82,17 @@
   "settings_theme": "Theme",
   "theme_light": "Light",
   "theme_dark": "Dark",
-  "source_document": "Source: %s"
+  "source_document": "Source: %s",
+  "labgroup_cbc": "Complete blood count",
+  "labgroup_biochemistry": "Blood chemistry",
+  "labgroup_lipid": "Lipid profile",
+  "labgroup_glucose": "Glucose & HbA1c",
+  "labgroup_urinalysis": "Urinalysis",
+  "labgroup_infections": "Infections (HIV, hepatitis, etc.)",
+  "labgroup_microbiology": "Smears & cultures",
+  "labgroup_coagulation": "Coagulation",
+  "labgroup_hormones": "Hormones",
+  "labgroup_other": "Other",
+  "labs_search_placeholder": "Search by parameter name",
+  "labs_no_match": "Nothing found"
 }

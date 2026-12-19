@@ -119,19 +119,15 @@ function labValue(r) {
   return r.qualitativeValue || join(String(r.value ?? ""), r.unit).replace(" · ", " ");
 }
 
-// Blood group lives in the card only as a qualitative lab result with a
-// free-form indicator name (the vital-sign types are measurements). Showing
-// it with the vitals is a display choice made here, by name — a heuristic on
-// purpose: an unrecognised name just stays in the labs block.
-const BLOOD_TYPE_NAME = /групп[аы]\s+крови|blood\s*(group|type)|\babo\b|резус|\brh\b/i;
-function isBloodTypeResult(r) {
-  return !!r.qualitativeValue && BLOOD_TYPE_NAME.test(r.name || "");
-}
+// Blood group / Rh live in the card as qualitative lab results; the card
+// tags them with the "blood_group" group, and they are shown with the vitals
+// (a display choice made here), not among the lab groups.
+const isBloodType = (r) => (r.groups || []).includes("blood_group") && !!r.qualitativeValue;
 
 // Vitals block rows: the card's vital signs plus blood group / Rh promoted
 // from the lab results.
 function vitalItems(p) {
-  const promoted = (p.latestLabResults || []).filter(isBloodTypeResult).map((r) => ({
+  const promoted = (p.latestLabResults || []).filter(isBloodType).map((r) => ({
     name: r.name,
     value: r.qualitativeValue,
     date: r.date,
@@ -140,32 +136,83 @@ function vitalItems(p) {
   return [...(p.latestVitalSigns || []), ...promoted];
 }
 
-// Lab results arrive flat; group by source document so "Protein" in a blood
-// panel and in a urine panel never read as the same line.
-function labs(results) {
-  results = (results || []).filter((r) => !isBloodTypeResult(r));
-  if (results.length === 0) return null;
-  const groups = new Map();
+// Lab results arrive flat, each tagged by the card with one or more logical
+// groups (a result can belong to several — total cholesterol is both
+// chemistry and lipid, and then appears in both). The labs block holds a
+// search box and one collapsed sub-block per group; a query filters rows by
+// parameter name and opens the groups that still have matches.
+const GROUP_ORDER = ["cbc", "biochemistry", "lipid", "glucose", "urinalysis", "infections", "microbiology", "coagulation", "hormones", "other"];
+let labQuery = "";
+
+function labRow(r) {
+  return row(
+    r.specimen ? `${r.name} (${r.specimen})` : r.name,
+    join(r.date ? fmtDate(r.date) : "", r.documentSource),
+    el("span", "shrink-0 text-sm font-semibold tabular-nums text-(--color-text)", labValue(r)),
+  );
+}
+
+function labGroups(results) {
+  const byGroup = new Map();
   for (const r of results) {
-    const key = r.documentSource || "";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(r);
-  }
-  const body = el("div", "space-y-3");
-  for (const [source, items] of groups) {
-    const list = el("ul", "divide-y divide-(--color-border)");
-    for (const r of items) {
-      list.append(
-        row(
-          r.specimen ? `${r.name} (${r.specimen})` : r.name,
-          r.date ? fmtDate(r.date) : "",
-          el("span", "shrink-0 text-sm font-semibold tabular-nums text-(--color-text)", labValue(r)),
-        ),
-      );
+    for (const g of r.groups && r.groups.length ? r.groups : ["other"]) {
+      if (!byGroup.has(g)) byGroup.set(g, []);
+      byGroup.get(g).push(r);
     }
-    body.append(source ? el("h3", "mt-2 text-xs font-medium text-(--color-text-faint)", source) : null, list);
   }
-  return block("latestLabResults", results.length, body);
+  return byGroup;
+}
+
+function renderLabGroups(host, results) {
+  host.replaceChildren();
+  const q = labQuery.trim().toLowerCase();
+  const byGroup = labGroups(results);
+  let shown = 0;
+  for (const g of GROUP_ORDER) {
+    let items = byGroup.get(g) || [];
+    if (q) items = items.filter((r) => (r.name + " " + (r.specimen || "")).toLowerCase().includes(q));
+    if (items.length === 0) continue;
+    shown++;
+    const key = "labgroup:" + g;
+    const d = el("details", "group/lg rounded-xl border border-(--color-border)");
+    d.open = q ? true : openKeys.has(key);
+    d.addEventListener("toggle", () => {
+      if (q) return; // a search opens groups temporarily; do not remember that
+      if (d.open) openKeys.add(key);
+      else openKeys.delete(key);
+    });
+    const chevron = iconEl("chevron-down", "h-4 w-4 transition-transform group-open/lg:rotate-180");
+    chevron.classList.add("text-(--color-text-faint)");
+    d.append(
+      el("summary", "flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 [&::-webkit-details-marker]:hidden focus-visible:outline-none", [
+        el("h3", "min-w-0 flex-1 text-sm font-medium text-(--color-text)", t("labgroup_" + g)),
+        el("span", "rounded-full bg-(--color-surface-2) px-2 py-0.5 text-xs font-medium text-(--color-text-muted)", String(items.length)),
+        chevron,
+      ]),
+      el("ul", "divide-y divide-(--color-border) px-3 pb-2", items.map(labRow)),
+    );
+    host.append(d);
+  }
+  if (shown === 0) host.append(el("p", "px-1 py-3 text-sm text-(--color-text-muted)", t("labs_no_match")));
+}
+
+function labs(results) {
+  results = (results || []).filter((r) => !isBloodType(r));
+  if (results.length === 0) return null;
+
+  const host = el("div", "space-y-2");
+  const input = el("input", "w-full rounded-xl border border-(--color-border-strong) bg-(--color-bg) px-3.5 py-2.5 text-sm text-(--color-text) placeholder:text-(--color-text-faint) focus:border-(--color-accent-emphasis) focus:outline-none");
+  input.type = "search";
+  input.placeholder = t("labs_search_placeholder");
+  input.setAttribute("aria-label", t("labs_search_placeholder"));
+  input.autocomplete = "off";
+  input.value = labQuery;
+  input.addEventListener("input", () => {
+    labQuery = input.value;
+    renderLabGroups(host, results);
+  });
+  renderLabGroups(host, results);
+  return block("latestLabResults", results.length, el("div", "space-y-3", [input, host]));
 }
 
 function vitals(v) {
